@@ -135,6 +135,7 @@ Issues and pull requests are welcome – bug reports, fixes, support for more de
   analyzed with CodeQL.
 - **New devices:** please don't guess protocol commands or Windows properties – new HID++ features or device
   properties should come with a source (documentation or a capture of the device's traffic).
+- **AI:** AI-assisted contributions are welcome, the rules are in [AI_POLICY.md](AI_POLICY.md).
 
 ## License and sources
 

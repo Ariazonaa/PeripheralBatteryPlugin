@@ -84,8 +84,8 @@ request is closed with a link to it. You are credited for it.
 
 ## Working with an AI agent
 
-That is fine. You stay responsible for what it produces: review it,
-test it on real hardware, and say in the pull request what you checked.
+That is fine. The rules, including what to say in the pull request, are in
+[AI_POLICY.md](AI_POLICY.md).
 
 ## License
 
