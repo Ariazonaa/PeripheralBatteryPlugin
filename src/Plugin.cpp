@@ -39,6 +39,8 @@ IPluginItem* PeripheralBatteryPlugin::GetItem(int index)
         return &headphones_;
     case 1:
         return &mouse_;
+    case 2:
+        return &keyboard_;
     default:
         return nullptr;
     }
@@ -153,6 +155,7 @@ ITMPlugin::OptionReturn PeripheralBatteryPlugin::ShowOptionsDialog(void* hParent
         context.config = LoadConfig(path);
         context.headphonesDetected = manager_.GetHeadphonesStatus().deviceName;
         context.mouseDetected = manager_.GetMouseStatus().deviceName;
+        context.keyboardDetected = manager_.GetKeyboardStatus().deviceName;
         context.scanBluetoothNames = [] {
             std::vector<std::wstring> names;
             for (const BluetoothDeviceReport& device : ScanBluetoothDevices().devices)
@@ -196,6 +199,12 @@ const wchar_t* PeripheralBatteryPlugin::GetTooltipInfo()
             if (!tooltip_.empty())
                 tooltip_ += L"\r\n";
             tooltip_ += BatteryItem::FormatTooltipLine(lang::Tr(lang::Text::Mouse), manager_.GetMouseStatus());
+        }
+        if (manager_.IsKeyboardVisible())
+        {
+            if (!tooltip_.empty())
+                tooltip_ += L"\r\n";
+            tooltip_ += BatteryItem::FormatTooltipLine(lang::Tr(lang::Text::Keyboard), manager_.GetKeyboardStatus());
         }
         return tooltip_.c_str();
     }

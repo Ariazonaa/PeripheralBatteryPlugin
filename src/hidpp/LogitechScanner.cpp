@@ -45,6 +45,9 @@ void LogitechScanner::ReadDevice(HidDevice& channel, const std::wstring& path, L
                     if (auto name = device.ReadName())
                         it->second.name = report.name = *name;
                 }
+                if (!it->second.kind)
+                    it->second.kind = device.ReadKind();
+                report.kind = it->second.kind;
                 report.fromCache = true;
                 return;
             }
@@ -54,6 +57,7 @@ void LogitechScanner::ReadDevice(HidDevice& channel, const std::wstring& path, L
 
     if (auto name = device.ReadName())
         report.name = *name;
+    report.kind = device.ReadKind();
     report.battery = device.ReadBattery();
     if (!report.battery)
     {
@@ -61,7 +65,7 @@ void LogitechScanner::ReadDevice(HidDevice& channel, const std::wstring& path, L
         return;
     }
     if (useCache_)
-        cache_[key] = Known{ report.name, report.battery->feature, report.battery->featureIndex };
+        cache_[key] = Known{ report.name, report.kind, report.battery->feature, report.battery->featureIndex };
 }
 
 LogitechScanResult LogitechScanner::Scan(const HidppTrace& trace)
@@ -78,13 +82,13 @@ LogitechScanResult LogitechScanner::Scan(const HidppTrace& trace)
             continue;
         }
         ++result.channels;
+        result.receivers.push_back(info.receiver);
 
         // Short channel of the same receiver (usage 0x0001) for the fast error responses.
-        // With two receivers sharing a PID the first one is taken; that then only costs time.
         HidDevice shortChannel;
         for (const HidDeviceInfo& other : all)
         {
-            if (other.productId == info.productId && other.usagePage == hidpp::kUsagePage
+            if (other.receiver == info.receiver && other.usagePage == hidpp::kUsagePage
                 && other.usage == hidpp::kShortUsage && shortChannel.Open(other.path))
             {
                 break;
@@ -127,6 +131,7 @@ LogitechScanResult LogitechScanner::Scan(const HidppTrace& trace)
             const HidppDevice::Version& version = answered.at(index);
             LogitechDeviceReport report;
             report.productId = info.productId;
+            report.receiver = info.receiver;
             report.product = info.product;
             report.deviceIndex = index;
             report.protocolMajor = version.major;

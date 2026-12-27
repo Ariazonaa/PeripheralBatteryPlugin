@@ -10,6 +10,7 @@ level of peripheral devices as separate items in the taskbar:
 |---|---|---|
 | **Headphones Battery** | Bluetooth battery level as known to Windows – no vendor app needed | Sennheiser MOMENTUM 4 |
 | **Mouse Battery** | Logitech mouse queried directly via HID++ through the LIGHTSPEED / Unifying / Bolt receiver – no G Hub needed | Logitech G502 LIGHTSPEED, G502 X LIGHTSPEED |
+| **Keyboard Battery** | wireless Logitech keyboard, queried the same way | Logitech PRO X TKL |
 
 ![Taskbar with Headphones Battery and Mouse Battery](docs/taskbar.png)
 
@@ -45,8 +46,8 @@ Requirements: Windows 10/11 (64-bit), TrafficMonitor 1.82 or later, 64-bit versi
    e.g. `C:\Program Files\TrafficMonitor\plugins\` (no subfolder – TrafficMonitor only loads DLLs directly inside
    `plugins`; under `C:\Program Files` this needs administrator rights).
 4. Start TrafficMonitor.
-5. Right-click the TrafficMonitor display → **Display Settings** → tick "Headphones Battery" and "Mouse Battery"
-   (at the very bottom of the list).
+5. Right-click the TrafficMonitor display → **Display Settings** → tick "Headphones Battery", "Mouse Battery" and
+   "Keyboard Battery" (at the very bottom of the list).
 
 The plugin manager (right-click → "Plugin-in Manage…") shows whether the plugin was loaded.
 
@@ -67,10 +68,10 @@ start; it explains every setting and can also be edited directly:
 | | `LowBatteryWarning` | `15` | notification and red value at or below this level (`0` = off) |
 | | `Colors` | `1` | red/green value; `0` = TrafficMonitor draws the item without colors |
 | | `VerboseLogging` | `0` | `1` = write every poll cycle to the log |
-| `[Headphones]`, `[Mouse]` | `Enabled` | `1` | query the device |
-| | `Provider` | `WindowsBluetooth` / `LogitechHidpp` | data source |
-| | `NameContains` | `MOMENTUM 4` / empty | part of the device name. Empty: the first Logitech device with a battery, or the first connected Bluetooth device with a battery level |
-| | `Label` | `M4` / `Mouse` | label in front of the value |
+| `[Headphones]`, `[Mouse]`, `[Keyboard]` | `Enabled` | `1` | query the device |
+| | `Provider` | `WindowsBluetooth` / `LogitechHidpp` / `LogitechHidpp` | data source |
+| | `NameContains` | `MOMENTUM 4` / empty / empty | part of the device name. Empty: the first Logitech device with a battery (for `[Keyboard]` a keyboard, for `[Mouse]` anything else), or the first connected Bluetooth device with a battery level |
+| | `Label` | `M4` / `Mouse` / `Keyboard` | label in front of the value |
 
 With `Colors=1` the plugin draws the item itself. TrafficMonitor does not pass its own label from the display
 settings to self-drawing plugins, so `Label` applies. With `Colors=0` the label from TrafficMonitor's display
@@ -91,7 +92,7 @@ languages are welcome as pull requests (`src/utils/Lang.cpp` and a dialog templa
 ## Behavior
 
 - Queries run in the background, every 60 seconds by default; TrafficMonitor is never blocked.
-- Instant updates: mouse on/off, charging cable, receiver plugged/unplugged and Bluetooth connection changes
+- Instant updates: mouse/keyboard on/off, charging cable, receiver plugged/unplugged and Bluetooth connection changes
   show up after about 1–3 seconds.
 - Short dropouts keep showing the last value; `—` appears only after three failures spanning at least two
   intervals. If Windows or the Logitech receiver reports a device as disconnected, that applies immediately –

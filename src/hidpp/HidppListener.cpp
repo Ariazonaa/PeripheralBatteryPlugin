@@ -48,8 +48,8 @@ void HidppListener::Refresh()
         }
         try
         {
-            std::thread(&HidppListener::ReadLoop, this, info.path, info.productId, info.usage, info.inputReportLength)
-                .detach();
+            std::thread(&HidppListener::ReadLoop, this, info.path, info.receiver, info.productId, info.usage,
+                info.inputReportLength).detach();
         }
         catch (...)
         {
@@ -60,7 +60,8 @@ void HidppListener::Refresh()
     }
 }
 
-void HidppListener::ReadLoop(std::wstring path, uint16_t productId, uint16_t usage, uint16_t inputLength)
+void HidppListener::ReadLoop(std::wstring path, std::wstring receiver, uint16_t productId, uint16_t usage,
+    uint16_t inputLength)
 {
     try
     {
@@ -77,9 +78,9 @@ void HidppListener::ReadLoop(std::wstring path, uint16_t productId, uint16_t usa
                 if (n < 7)
                     continue;
                 if (usage == hidpp::kShortUsage)
-                    HandleShort(productId, report);
+                    HandleShort(receiver, productId, report);
                 else
-                    HandleLong(productId, report);
+                    HandleLong(receiver, productId, report);
             }
         }
     }
@@ -90,7 +91,7 @@ void HidppListener::ReadLoop(std::wstring path, uint16_t productId, uint16_t usa
     listening_.erase(path);
 }
 
-void HidppListener::HandleShort(uint16_t productId, const uint8_t* report)
+void HidppListener::HandleShort(const std::wstring& receiver, uint16_t productId, const uint8_t* report)
 {
     if (report[0] != hidpp::kShortReportId || report[2] != hidpp::kConnectionNotification)
         return;
@@ -98,17 +99,17 @@ void HidppListener::HandleShort(uint16_t productId, const uint8_t* report)
     if (slot < hidpp::kFirstReceiverSlot || slot > hidpp::kLastReceiverSlot)
         return;
     const bool connected = (report[4] & hidpp::kLinkDownFlag) == 0;
-    registry_.SetLink(productId, slot, connected);
+    registry_.SetLink(receiver, slot, connected);
     trigger_(L"Receiver " + Hex4(productId) + L": slot " + std::to_wstring(slot)
         + (connected ? L" connected" : L" disconnected"));
 }
 
-void HidppListener::HandleLong(uint16_t productId, const uint8_t* report)
+void HidppListener::HandleLong(const std::wstring& receiver, uint16_t productId, const uint8_t* report)
 {
     if (report[0] != hidpp::kLongReportId || (report[3] & 0x0F) != 0)
         return;     // Only events (software ID 0), no responses
     const uint8_t slot = report[1];
-    const auto batteryIndex = registry_.GetBatteryIndex(productId, slot);
+    const auto batteryIndex = registry_.GetBatteryIndex(receiver, slot);
     if (!batteryIndex || report[2] != *batteryIndex)
         return;
     trigger_(L"Battery event from " + Hex4(productId) + L" slot " + std::to_wstring(slot));

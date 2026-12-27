@@ -20,7 +20,7 @@
 
 namespace
 {
-    constexpr wchar_t kVersion[] = L"0.4";
+    constexpr wchar_t kVersion[] = L"0.5";
 
     struct Options
     {
@@ -149,7 +149,7 @@ namespace
         if (iniExists)
         {
             // UTF-16 LE: read via GetPrivateProfileSection, which detects the encoding itself.
-            for (const wchar_t* section : { L"General", L"Headphones", L"Mouse" })
+            for (const wchar_t* section : { L"General", L"Headphones", L"Mouse", L"Keyboard" })
             {
                 wchar_t buffer[2048] = {};
                 const DWORD n = GetPrivateProfileSectionW(section, buffer, static_cast<DWORD>(std::size(buffer)), ini.c_str());
@@ -204,6 +204,13 @@ namespace
     std::wstring SlotText(uint8_t index)
     {
         return index == 0xFF ? L"Cable (0xFF)" : L"Slot " + std::to_wstring(index);
+    }
+
+    const wchar_t* KindText(const std::optional<hidpp::DeviceKind>& kind)
+    {
+        if (!kind)
+            return L"unknown";
+        return *kind == hidpp::DeviceKind::Keyboard ? L"keyboard" : *kind == hidpp::DeviceKind::Mouse ? L"mouse" : L"other";
     }
 
     void PrintHex(bool tx, const uint8_t* data, size_t length)
@@ -261,6 +268,7 @@ namespace
         for (const auto& r : scan.devices)
         {
             wprintf(L"\nName:      %s\n", r.name.empty() ? L"(unknown)" : r.name.c_str());
+            wprintf(L"Type:      %s\n", KindText(r.kind));
             wprintf(L"Channel:   %s (PID %s), %s\n", r.product.c_str(), Hex4(r.productId).c_str(),
                 SlotText(r.deviceIndex).c_str());
             wprintf(L"Protocol:  HID++ %d.%d\n", r.protocolMajor, r.protocolMinor);
@@ -318,6 +326,7 @@ namespace
             open();
             wprintf(L"      \"name\": \"%s\",\n", JsonEscape(r.name).c_str());
             wprintf(L"      \"type\": \"logitech-hidpp\",\n");
+            wprintf(L"      \"kind\": \"%s\",\n", KindText(r.kind));
             wprintf(L"      \"productId\": \"%s\",\n", Hex4(r.productId).c_str());
             wprintf(L"      \"deviceIndex\": %d,\n", r.deviceIndex);
             wprintf(L"      \"protocol\": \"%d.%d\",\n", r.protocolMajor, r.protocolMinor);

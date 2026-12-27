@@ -104,6 +104,24 @@ namespace hidpp
         }
     }
 
+    // Feature 0x0005, getDeviceType (fn 2). Codes from Solaar, lib/logitech_receiver/hidpp20_constants.py,
+    // DEVICE_KIND: 0 keyboard, 1 remote control, 2 numpad, 3 mouse, 4 touchpad, 5 trackball, 6 presenter,
+    // 7 receiver; the function number is also in Linux, hid-logitech-hidpp.c (CMD_..._GET_TYPE 0x20).
+    enum class DeviceKind { Keyboard, Mouse, Other };
+
+    inline DeviceKind DecodeDeviceKind(uint8_t type)
+    {
+        switch (type)
+        {
+        case 0:
+        case 2: return DeviceKind::Keyboard;
+        case 3:
+        case 4:
+        case 5: return DeviceKind::Mouse;
+        default: return DeviceKind::Other;
+        }
+    }
+
     // 0x1000/0x1004 status byte (byte 2 of the reply). Values from Solaar, lib/logitech_receiver/common.py,
     // class BatteryStatus: 0 discharging, 1 recharging, 2 almost full, 3 full, 4 slow recharge,
     // 5 invalid battery, 6 thermal error. "Almost full" and "slow recharge" are still charging; the error

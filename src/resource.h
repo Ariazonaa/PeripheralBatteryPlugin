@@ -25,3 +25,8 @@
 #define IDC_MS_LABEL 1024
 
 #define IDC_HINT 1030
+
+#define IDC_KB_ENABLED 1041
+#define IDC_KB_PROVIDER 1042
+#define IDC_KB_NAME 1043
+#define IDC_KB_LABEL 1044

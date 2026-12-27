@@ -12,12 +12,12 @@ IDR_DEFAULT_CONFIG RCDATA "config\\PeripheralBattery.ini"
 // Two templates with the same IDs: English and Simplified Chinese (at the end of the file). RunOptionsDialog
 // loads the one for TrafficMonitor's language; layout changes go into both.
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
-IDD_OPTIONS DIALOGEX 0, 0, 320, 250
+IDD_OPTIONS DIALOGEX 0, 0, 476, 250
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Peripheral Battery – Settings"
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    GROUPBOX        "General", IDC_STATIC, 7, 7, 306, 94
+    GROUPBOX        "General", IDC_STATIC, 7, 7, 462, 94
     LTEXT           "Poll interval:", IDC_STATIC, 15, 22, 70, 8
     EDITTEXT        IDC_INTERVAL, 90, 20, 32, 12, ES_NUMBER | ES_AUTOHSCROLL
     LTEXT           "seconds (15 to 3600)", IDC_STATIC, 127, 22, 150, 8
@@ -48,9 +48,18 @@ BEGIN
     LTEXT           "Label:", IDC_STATIC, 171, 169, 45, 8
     EDITTEXT        IDC_MS_LABEL, 218, 167, 88, 12, ES_AUTOHSCROLL
 
-    LTEXT           "Enter part of the device name or leave it blank for automatic selection.\nLabels here apply when “Colored” is on. Otherwise use TrafficMonitor’s “Display settings”.", IDC_HINT, 7, 194, 306, 26
-    DEFPUSHBUTTON   "OK", IDOK, 207, 228, 50, 14
-    PUSHBUTTON      "Cancel", IDCANCEL, 263, 228, 50, 14
+    GROUPBOX        "Keyboard", IDC_STATIC, 319, 106, 150, 82
+    AUTOCHECKBOX    "Query device", IDC_KB_ENABLED, 327, 120, 130, 10
+    LTEXT           "Source:", IDC_STATIC, 327, 137, 45, 8
+    COMBOBOX        IDC_KB_PROVIDER, 374, 135, 88, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Device:", IDC_STATIC, 327, 153, 45, 8
+    COMBOBOX        IDC_KB_NAME, 374, 151, 88, 90, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Label:", IDC_STATIC, 327, 169, 45, 8
+    EDITTEXT        IDC_KB_LABEL, 374, 167, 88, 12, ES_AUTOHSCROLL
+
+    LTEXT           "Enter part of the device name or leave it blank for automatic selection.\nLabels here apply when “Colored” is on. Otherwise use TrafficMonitor’s “Display settings”.", IDC_HINT, 7, 194, 462, 26
+    DEFPUSHBUTTON   "OK", IDOK, 363, 228, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 419, 228, 50, 14
 END
 
 VS_VERSION_INFO VERSIONINFO
@@ -84,12 +93,12 @@ END
 
 // Settings window in Simplified Chinese: same layout and IDs as the English one above.
 LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED
-IDD_OPTIONS DIALOGEX 0, 0, 320, 250
+IDD_OPTIONS DIALOGEX 0, 0, 476, 250
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "外设电量设置"
 FONT 9, "Microsoft YaHei UI", 400, 0, 0x1
 BEGIN
-    GROUPBOX        "常规", IDC_STATIC, 7, 7, 306, 94
+    GROUPBOX        "常规", IDC_STATIC, 7, 7, 462, 94
     LTEXT           "刷新间隔：", IDC_STATIC, 15, 22, 70, 8
     EDITTEXT        IDC_INTERVAL, 90, 20, 32, 12, ES_NUMBER | ES_AUTOHSCROLL
     LTEXT           "秒（15～3600）", IDC_STATIC, 127, 22, 150, 8
@@ -120,7 +129,16 @@ BEGIN
     LTEXT           "显示标签：", IDC_STATIC, 171, 169, 45, 8
     EDITTEXT        IDC_MS_LABEL, 218, 167, 88, 12, ES_AUTOHSCROLL
 
-    LTEXT           "设备名称可输入一部分，留空则自动选择。\n关闭“彩色显示电量”后，请在 TrafficMonitor 的“显示设置”中修改标签。", IDC_HINT, 7, 194, 306, 26
-    DEFPUSHBUTTON   "确定", IDOK, 207, 228, 50, 14
-    PUSHBUTTON      "取消", IDCANCEL, 263, 228, 50, 14
+    GROUPBOX        "键盘", IDC_STATIC, 319, 106, 150, 82
+    AUTOCHECKBOX    "监测电量", IDC_KB_ENABLED, 327, 120, 130, 10
+    LTEXT           "数据来源：", IDC_STATIC, 327, 137, 45, 8
+    COMBOBOX        IDC_KB_PROVIDER, 374, 135, 88, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "设备名称：", IDC_STATIC, 327, 153, 45, 8
+    COMBOBOX        IDC_KB_NAME, 374, 151, 88, 90, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "显示标签：", IDC_STATIC, 327, 169, 45, 8
+    EDITTEXT        IDC_KB_LABEL, 374, 167, 88, 12, ES_AUTOHSCROLL
+
+    LTEXT           "设备名称可输入一部分，留空则自动选择。\n关闭“彩色显示电量”后，请在 TrafficMonitor 的“显示设置”中修改标签。", IDC_HINT, 7, 194, 462, 26
+    DEFPUSHBUTTON   "确定", IDOK, 363, 228, 50, 14
+    PUSHBUTTON      "取消", IDCANCEL, 419, 228, 50, 14
 END

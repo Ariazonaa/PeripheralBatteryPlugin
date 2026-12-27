@@ -1,5 +1,6 @@
 #include "hidpp/HidDevice.h"
 
+#include <cfgmgr32.h>
 #include <hidsdi.h>
 #include <setupapi.h>
 
@@ -23,6 +24,19 @@ namespace
         if (!HidD_GetProductString(handle, buffer, sizeof(buffer)))
             return {};
         return buffer;
+    }
+
+    // Instance ID of the parent node (the USB interface shared by the short and long HID++ collection).
+    std::wstring ParentId(DEVINST device)
+    {
+        DEVINST parent = 0;
+        wchar_t id[MAX_DEVICE_ID_LEN + 1] = {};
+        if (CM_Get_Parent(&parent, device, 0) != CR_SUCCESS
+            || CM_Get_Device_IDW(parent, id, MAX_DEVICE_ID_LEN, 0) != CR_SUCCESS)
+        {
+            return {};
+        }
+        return id;
     }
 
     // Read the path and properties of a collection; access 0 is enough for attributes and caps.
@@ -85,12 +99,19 @@ std::vector<HidDeviceInfo> EnumerateHidDevices(uint16_t vendorId)
         std::vector<BYTE> buffer(required);
         auto* detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(buffer.data());
         detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
-        if (!SetupDiGetDeviceInterfaceDetailW(set, &interfaceData, detail, required, nullptr, nullptr))
+        SP_DEVINFO_DATA node{};
+        node.cbSize = sizeof(node);
+        if (!SetupDiGetDeviceInterfaceDetailW(set, &interfaceData, detail, required, nullptr, &node))
             continue;
 
         HidDeviceInfo info;
         if (Describe(detail->DevicePath, vendorId, info))
+        {
+            info.receiver = ParentId(node.DevInst);
+            if (info.receiver.empty())
+                info.receiver = L"PID " + std::to_wstring(info.productId);
             result.push_back(std::move(info));
+        }
     }
 
     SetupDiDestroyDeviceInfoList(set);

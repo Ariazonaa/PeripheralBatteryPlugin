@@ -14,6 +14,8 @@
 #include "battery/StatusFilter.h"
 #include "config/Config.h"
 #include "hidpp/LinkRegistry.h"
+#include "hidpp/LogitechScanner.h"
+#include "providers/LogitechHidppProvider.h"
 
 class BluetoothWatcher;
 class HidppListener;
@@ -57,17 +59,24 @@ public:
 
     BatteryStatus GetHeadphonesStatus() const;
     BatteryStatus GetMouseStatus() const;
+    BatteryStatus GetKeyboardStatus() const;
     DisplayOptions GetDisplayOptions() const;
     int GetLowBatteryWarning() const;
     bool IsHeadphonesEnabled() const;
     bool IsMouseEnabled() const;
+    // Enabled and either found once or selected by name: without a wireless keyboard, the tooltip should
+    // not gain a line that always says "not connected".
+    bool IsKeyboardVisible() const;
 
 private:
     struct Device
     {
         const wchar_t* label;       // for the log
+        LogitechHidppProvider::Role role;
+        bool optional = false;      // not having such a device is normal: no log entries until it was found
         DeviceConfig config;
         bool configured = false;
+        bool seen = false;          // had a value at least once with this configuration
         std::unique_ptr<IBatteryProvider> provider;
         StatusFilter filter;
         std::wstring lastCondition; // last logged state, so that nothing repeats every minute
@@ -81,6 +90,7 @@ private:
     void WaitForNextRefresh(int intervalSeconds);
     void StartEventSources(const Config& config);
     Config ReadConfig();
+    const LogitechScanResult& LogitechScan();
     void Configure(Device& device, const DeviceConfig& config);
     // Returns the filtered status; raw receives the provider's unfiltered result.
     static BatteryStatus Refresh(Device& device, BatteryStatus& raw, std::chrono::seconds minOutage);
@@ -93,8 +103,11 @@ private:
     std::once_flag workerStarted_;
 
     // Worker only.
-    Device headphones_{ L"Headphones" };
-    Device mouse_{ L"Mouse" };
+    Device headphones_{ L"Headphones", LogitechHidppProvider::Role::Any };
+    Device mouse_{ L"Mouse", LogitechHidppProvider::Role::Mouse };
+    Device keyboard_{ L"Keyboard", LogitechHidppProvider::Role::Keyboard, true };
+    LogitechScanner logitechScanner_{ true };
+    std::optional<LogitechScanResult> logitechScan_;    // of the current cycle, shared by all devices
     std::optional<Config> lastConfig_;
     std::unique_ptr<HidppListener> hidppListener_;
     std::unique_ptr<BluetoothWatcher> bluetoothWatcher_;
@@ -114,8 +127,10 @@ private:
     std::function<void(std::wstring)> notify_;
     BatteryStatus headphonesStatus_;
     BatteryStatus mouseStatus_;
+    BatteryStatus keyboardStatus_;
     DisplayOptions displayOptions_;
     int lowBatteryWarning_ = Config{}.lowBatteryWarning;
     bool headphonesEnabled_ = true;
     bool mouseEnabled_ = true;
+    bool keyboardVisible_ = false;
 };

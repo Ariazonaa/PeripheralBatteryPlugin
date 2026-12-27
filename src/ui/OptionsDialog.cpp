@@ -39,6 +39,7 @@ namespace
     };
     constexpr DeviceControls kHeadphones{ IDC_HP_ENABLED, IDC_HP_PROVIDER, IDC_HP_NAME, IDC_HP_LABEL };
     constexpr DeviceControls kMouse{ IDC_MS_ENABLED, IDC_MS_PROVIDER, IDC_MS_NAME, IDC_MS_LABEL };
+    constexpr DeviceControls kKeyboard{ IDC_KB_ENABLED, IDC_KB_PROVIDER, IDC_KB_NAME, IDC_KB_LABEL };
 
     struct DialogState
     {
@@ -150,7 +151,7 @@ namespace
     void UpdateEnabling(HWND dialog)
     {
         const bool colors = IsChecked(dialog, IDC_COLORS);
-        for (const DeviceControls* controls : { &kHeadphones, &kMouse })
+        for (const DeviceControls* controls : { &kHeadphones, &kMouse, &kKeyboard })
         {
             const bool enabled = IsChecked(dialog, controls->enabled);
             EnableWindow(GetDlgItem(dialog, controls->provider), enabled);
@@ -228,6 +229,7 @@ namespace
         } devices[] = {
             { kHeadphones, config.headphones, config.display.headphonesLabel, state.context->headphonesDetected },
             { kMouse, config.mouse, config.display.mouseLabel, state.context->mouseDetected },
+            { kKeyboard, config.keyboard, config.display.keyboardLabel, state.context->keyboardDetected },
         };
         for (const auto& d : devices)
         {
@@ -287,6 +289,7 @@ namespace
         };
         readDevice(kHeadphones, result.headphones, result.display.headphonesLabel);
         readDevice(kMouse, result.mouse, result.display.mouseLabel);
+        readDevice(kKeyboard, result.keyboard, result.display.keyboardLabel);
 
         if (result == state.context->config)
         {
@@ -329,6 +332,8 @@ namespace
                     FillSuggestions(dialog, *state, kHeadphones, state->context->config.headphones,
                         state->context->headphonesDetected);
                     FillSuggestions(dialog, *state, kMouse, state->context->config.mouse, state->context->mouseDetected);
+                    FillSuggestions(dialog, *state, kKeyboard, state->context->config.keyboard,
+                        state->context->keyboardDetected);
                 }
                 return TRUE;
             }
@@ -341,6 +346,7 @@ namespace
                 case IDC_COLORS:
                 case IDC_HP_ENABLED:
                 case IDC_MS_ENABLED:
+                case IDC_KB_ENABLED:
                     if (HIWORD(wParam) == BN_CLICKED)
                         UpdateEnabling(dialog);
                     return TRUE;
@@ -352,6 +358,11 @@ namespace
                 case IDC_MS_PROVIDER:
                     if (HIWORD(wParam) == CBN_SELCHANGE)
                         FillSuggestions(dialog, *state, kMouse, state->context->config.mouse, state->context->mouseDetected);
+                    return TRUE;
+                case IDC_KB_PROVIDER:
+                    if (HIWORD(wParam) == CBN_SELCHANGE)
+                        FillSuggestions(dialog, *state, kKeyboard, state->context->config.keyboard,
+                            state->context->keyboardDetected);
                     return TRUE;
                 case IDOK:
                 {

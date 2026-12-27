@@ -18,6 +18,9 @@ struct HidDeviceInfo
     uint16_t inputReportLength = 0;
     uint16_t outputReportLength = 0;
     std::wstring product;
+    // Identifies the physical receiver/device: the same for all its HID++ collections, different for two
+    // receivers with the same PID. Internal key only - contains a device ID, so never log it.
+    std::wstring receiver;
 };
 
 // All present HID collections of one vendor. On Windows, every top-level collection is a

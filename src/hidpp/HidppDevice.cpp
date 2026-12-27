@@ -277,6 +277,23 @@ std::optional<std::wstring> HidppDevice::ReadName()
     return result;
 }
 
+std::optional<hidpp::DeviceKind> HidppDevice::ReadKind()
+{
+    uint8_t index = 0;
+    if (LookupFeature(hidpp::kFeatureDeviceName, index) != Outcome::Ok)
+        return std::nullopt;
+    if (index == 0)
+        return hidpp::DeviceKind::Other;
+
+    hidpp::Params reply{};
+    switch (RequestWithRetry(index, 2, {}, reply))
+    {
+    case Outcome::Ok: return hidpp::DecodeDeviceKind(reply[0]);
+    case Outcome::DeviceError: return hidpp::DeviceKind::Other;
+    default: return std::nullopt;
+    }
+}
+
 std::optional<HidppBattery> HidppDevice::ReadBattery()
 {
     // Order as per Plan §20. The functions/byte positions come from logitray (MIT), since the

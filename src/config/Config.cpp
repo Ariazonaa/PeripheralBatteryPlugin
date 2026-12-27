@@ -56,6 +56,7 @@ Config LoadConfig(const std::wstring& path)
 {
     Config defaults;
     defaults.display.mouseLabel = lang::Tr(lang::Text::MouseLabelIni);
+    defaults.display.keyboardLabel = lang::Tr(lang::Text::KeyboardLabelIni);
     if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
         return defaults;
 
@@ -69,11 +70,13 @@ Config LoadConfig(const std::wstring& path)
     config.display.colors = ReadBool(path, L"General", L"Colors", defaults.display.colors);
     config.display.headphonesLabel = ReadString(path, L"Headphones", L"Label", defaults.display.headphonesLabel);
     config.display.mouseLabel = ReadString(path, L"Mouse", L"Label", defaults.display.mouseLabel);
+    config.display.keyboardLabel = ReadString(path, L"Keyboard", L"Label", defaults.display.keyboardLabel);
     config.verboseLogging = ReadBool(path, L"General", L"VerboseLogging", defaults.verboseLogging);
     config.lowBatteryWarning = std::clamp(
         ReadInt(path, L"General", L"LowBatteryWarning", defaults.lowBatteryWarning), 0, 100);
     config.headphones = ReadDevice(path, L"Headphones", defaults.headphones);
     config.mouse = ReadDevice(path, L"Mouse", defaults.mouse);
+    config.keyboard = ReadDevice(path, L"Keyboard", defaults.keyboard);
     return config;
 }
 
@@ -93,6 +96,10 @@ int AddMissingKeys(const std::wstring& path)
         { L"General", L"VerboseLogging", L"0" },
         { L"Headphones", L"Label", L"M4" },
         { L"Mouse", L"Label", lang::Tr(lang::Text::MouseLabelIni) },
+        { L"Keyboard", L"Enabled", L"1" },
+        { L"Keyboard", L"Provider", L"LogitechHidpp" },
+        { L"Keyboard", L"NameContains", L"" },
+        { L"Keyboard", L"Label", lang::Tr(lang::Text::KeyboardLabelIni) },
     };
     constexpr wchar_t kMissing[] = L"\x1F<missing>";
 
@@ -243,6 +250,10 @@ bool SaveConfig(const std::wstring& path, const Config& config, std::wstring& er
         { L"Mouse", L"Provider", config.mouse.provider },
         { L"Mouse", L"NameContains", config.mouse.nameContains },
         { L"Mouse", L"Label", config.display.mouseLabel },
+        { L"Keyboard", L"Enabled", flag(config.keyboard.enabled) },
+        { L"Keyboard", L"Provider", config.keyboard.provider },
+        { L"Keyboard", L"NameContains", config.keyboard.nameContains },
+        { L"Keyboard", L"Label", config.display.keyboardLabel },
     };
     for (const Entry& entry : entries)
     {
@@ -269,8 +280,11 @@ bool WriteDefaultConfigIfMissing(const std::wstring& path)
     DWORD written = 0;
     const bool ok = WriteFile(file, data, size, &written, nullptr) && written == size;
     CloseHandle(file);
-    // The template is English; a new INI in a Chinese TrafficMonitor gets the Chinese mouse label.
+    // The template is English; a new INI in a Chinese TrafficMonitor gets the Chinese labels.
     if (ok && lang::IsChinese())
+    {
         WritePrivateProfileStringW(L"Mouse", L"Label", lang::Tr(lang::Text::MouseLabelIni), path.c_str());
+        WritePrivateProfileStringW(L"Keyboard", L"Label", lang::Tr(lang::Text::KeyboardLabelIni), path.c_str());
+    }
     return ok;
 }

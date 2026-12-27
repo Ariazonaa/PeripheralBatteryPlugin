@@ -92,6 +92,7 @@
     <ClCompile Include="src\hidpp\LogitechScanner.cpp" />
     <ClCompile Include="src\items\BatteryItem.cpp" />
     <ClCompile Include="src\items\HeadphonesBatteryItem.cpp" />
+    <ClCompile Include="src\items\KeyboardBatteryItem.cpp" />
     <ClCompile Include="src\items\MouseBatteryItem.cpp" />
     <ClCompile Include="src\providers\LogitechHidppProvider.cpp" />
     <ClCompile Include="src\providers\WindowsBluetoothProvider.cpp" />
@@ -118,6 +119,7 @@
     <ClInclude Include="src\hidpp\LogitechScanner.h" />
     <ClInclude Include="src\items\BatteryItem.h" />
     <ClInclude Include="src\items\HeadphonesBatteryItem.h" />
+    <ClInclude Include="src\items\KeyboardBatteryItem.h" />
     <ClInclude Include="src\items\MouseBatteryItem.h" />
     <ClInclude Include="src\providers\LogitechHidppProvider.h" />
     <ClInclude Include="src\providers\WindowsBluetoothProvider.h" />

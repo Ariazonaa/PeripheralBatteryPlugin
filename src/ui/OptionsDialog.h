@@ -15,6 +15,7 @@ struct OptionsDialogContext
     Config config;                      // initial values (from the INI)
     std::wstring headphonesDetected;    // last detected devices, as a suggestion in the "Device" field
     std::wstring mouseDetected;
+    std::wstring keyboardDetected;
 
     // Names of paired Bluetooth devices. Blocking – runs on its own MTA thread,
     // the result is added to the suggestion list afterwards.

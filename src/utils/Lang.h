@@ -14,10 +14,14 @@ namespace lang
         PluginDescription,
         HeadphonesItem,         // item name in TrafficMonitor's display settings
         MouseItem,
+        KeyboardItem,
         MouseLabel,             // default label of the mouse item ("Mouse "), with trailing space
         MouseLabelIni,          // default Label= for [Mouse]
+        KeyboardLabel,          // the same for the keyboard
+        KeyboardLabelIni,
         Headphones,             // tooltip
         Mouse,
+        Keyboard,
         LabelSeparator,         // ": " after the device in the tooltip
         DeviceNameSeparator,    // separator between the device name and its status
         NotConnected,

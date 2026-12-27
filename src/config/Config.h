@@ -4,7 +4,7 @@
 
 // Settings from PeripheralBattery.ini (Plan §32). Missing keys = default values.
 // Labels: with Colors=1 the plugin draws the item itself, and TrafficMonitor does not pass on its
-// label from the display settings in that case → Label= in [Headphones]/[Mouse].
+// label from the display settings in that case → Label= in [Headphones]/[Mouse]/[Keyboard].
 // With Colors=0 TrafficMonitor draws, and its label applies.
 
 struct DisplayOptions
@@ -15,6 +15,7 @@ struct DisplayOptions
     bool colors = true;             // value red on low battery, green while charging (plugin draws itself)
     std::wstring headphonesLabel = L"M4";
     std::wstring mouseLabel = L"Mouse";
+    std::wstring keyboardLabel = L"Keyboard";
 
     bool operator==(const DisplayOptions&) const = default;
 };
@@ -40,6 +41,7 @@ struct Config
     DisplayOptions display;
     DeviceConfig headphones{ true, L"WindowsBluetooth", L"MOMENTUM 4" };
     DeviceConfig mouse{ true, L"LogitechHidpp", L"" };
+    DeviceConfig keyboard{ true, L"LogitechHidpp", L"" };
 
     bool operator==(const Config&) const = default;
 };

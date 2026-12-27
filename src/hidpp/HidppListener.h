@@ -36,9 +36,9 @@ public:
     void Refresh();
 
 private:
-    void ReadLoop(std::wstring path, uint16_t productId, uint16_t usage, uint16_t inputLength);
-    void HandleShort(uint16_t productId, const uint8_t* report);
-    void HandleLong(uint16_t productId, const uint8_t* report);
+    void ReadLoop(std::wstring path, std::wstring receiver, uint16_t productId, uint16_t usage, uint16_t inputLength);
+    void HandleShort(const std::wstring& receiver, uint16_t productId, const uint8_t* report);
+    void HandleLong(const std::wstring& receiver, uint16_t productId, const uint8_t* report);
     static DWORD CALLBACK OnDeviceChange(HCMNOTIFICATION, PVOID context, CM_NOTIFY_ACTION action,
         PCM_NOTIFY_EVENT_DATA data, DWORD);
 

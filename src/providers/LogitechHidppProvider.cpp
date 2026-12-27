@@ -45,8 +45,11 @@ namespace
     }
 }
 
-LogitechHidppProvider::LogitechHidppProvider(std::wstring nameContains, hidpp::LinkRegistry* registry)
+LogitechHidppProvider::LogitechHidppProvider(std::wstring nameContains, Role role, ScanSource scan,
+    hidpp::LinkRegistry* registry)
     : nameContains_(std::move(nameContains))
+    , role_(role)
+    , scan_(std::move(scan))
     , registry_(registry)
 {
     status_.deviceName = nameContains_;
@@ -62,13 +65,83 @@ BatteryStatus LogitechHidppProvider::GetStatus()
     return status_;
 }
 
+// Without a name filter: only devices with a battery (e.g. no wired keyboard) that fit the role - and keep the
+// one chosen once: while the mouse is asleep, no other device should take its place. Applies until restart,
+// until the configuration changes or until its receiver (or cable) is unplugged.
+// "The one" is the device, not its USB identity: a mouse that also runs on the cable shows up as the wired
+// device (index 0xFF) while plugged in and under its receiver's PID and slot otherwise. Follow it across that
+// switch and prefer the wired identity while it answers.
+const LogitechDeviceReport* LogitechHidppProvider::FindByRole(const LogitechScanResult& scan) const
+{
+    const std::wstring lastName = ToLower(lastName_);
+    const bool lastIsG502 = IsG502LightspeedIdentity(lastProductId_, lastSlot_, lastName_);
+
+    auto fits = [&](const LogitechDeviceReport& device)
+    {
+        if (!(device.battery && device.battery->percentage))
+            return false;
+        if (role_ == Role::Any)
+            return true;
+        // Type not readable this time: only accept the device already known by name, never pick a new one.
+        if (!device.kind)
+            return !lastName.empty() && ToLower(device.name) == lastName;
+        return (*device.kind == hidpp::DeviceKind::Keyboard) == (role_ == Role::Keyboard);
+    };
+    auto isSameIdentity = [&](const LogitechDeviceReport& device)
+    {
+        return device.receiver == lastReceiver_ && device.deviceIndex == lastSlot_;
+    };
+    auto isOtherIdentity = [&](const LogitechDeviceReport& device)
+    {
+        // Only across the connection type (cable <-> receiver), never from one receiver slot to
+        // another: two devices of the same model must not take each other's place.
+        if ((device.deviceIndex == kWiredIndex) == (lastSlot_ == kWiredIndex))
+            return false;
+        if (!lastName.empty() && ToLower(device.name) == lastName)
+            return true;
+        return lastIsG502 && IsG502LightspeedIdentity(device.productId, device.deviceIndex, device.name);
+    };
+
+    const LogitechDeviceReport* first = nullptr;
+    const LogitechDeviceReport* sameIdentity = nullptr;
+    const LogitechDeviceReport* otherIdentity = nullptr;
+    for (const auto& device : scan.devices)
+    {
+        if (!fits(device))
+            continue;
+        if (first == nullptr)
+            first = &device;
+        if (lastSlot_ == 0)
+            break;              // Nothing chosen yet: the first one that fits
+        const bool same = isSameIdentity(device);
+        if (!same && !isOtherIdentity(device))
+            continue;
+        if (device.deviceIndex == kWiredIndex)
+            return &device;
+        if (same)
+            sameIdentity = &device;
+        else if (otherIdentity == nullptr)
+            otherIdentity = &device;
+    }
+    if (sameIdentity != nullptr)
+        return sameIdentity;
+    if (otherIdentity != nullptr)
+        return otherIdentity;
+
+    // Nothing chosen yet, or the chosen device's receiver is no longer plugged in (new mouse, or the same
+    // receiver on another USB port): choose anew.
+    const bool stillPlugged = lastSlot_ != 0
+        && std::find(scan.receivers.begin(), scan.receivers.end(), lastReceiver_) != scan.receivers.end();
+    return stillPlugged ? nullptr : first;
+}
+
 void LogitechHidppProvider::Refresh()
 {
     BatteryStatus status;
     status.deviceName = nameContains_;
     status.lastUpdate = std::chrono::system_clock::now();
 
-    const LogitechScanResult scan = scanner_.Scan();
+    const LogitechScanResult& scan = scan_();
 
     const std::wstring needle = ToLower(nameContains_);
     const LogitechDeviceReport* match = nullptr;
@@ -87,52 +160,7 @@ void LogitechHidppProvider::Refresh()
     }
     else
     {
-        // Without a name filter, only devices with a battery (e.g. no wired keyboard) – and keep the one
-        // chosen once: while the mouse is asleep, no other Logitech device with a battery (e.g. a
-        // wireless keyboard) should take its place. Applies until restart or until the configuration changes.
-        // "The one" is the device, not its USB identity: a mouse that also runs on the cable shows up as
-        // the wired device (index 0xFF) while plugged in and under its receiver's PID and slot otherwise.
-        // Follow it across that switch and prefer the wired identity while it answers.
-        const std::wstring lastName = ToLower(lastName_);
-        const bool lastIsG502 = IsG502LightspeedIdentity(lastProductId_, lastSlot_, lastName_);
-        auto isRemembered = [&](const LogitechDeviceReport& device)
-        {
-            if (device.productId == lastProductId_ && device.deviceIndex == lastSlot_)
-                return true;
-            // Only across the connection type (cable <-> receiver), never from one receiver slot to
-            // another: two devices of the same model must not take each other's place.
-            if ((device.deviceIndex == kWiredIndex) == (lastSlot_ == kWiredIndex))
-                return false;
-            if (!lastName.empty() && ToLower(device.name) == lastName)
-                return true;
-            return lastIsG502 && IsG502LightspeedIdentity(device.productId, device.deviceIndex, device.name);
-        };
-
-        const LogitechDeviceReport* sameIdentity = nullptr;
-        const LogitechDeviceReport* otherIdentity = nullptr;
-        for (const auto& device : scan.devices)
-        {
-            if (!(device.battery && device.battery->percentage))
-                continue;
-            if (lastSlot_ == 0)
-            {
-                match = &device;    // Nothing chosen yet: the first device with a battery
-                break;
-            }
-            if (!isRemembered(device))
-                continue;
-            if (device.deviceIndex == kWiredIndex)
-            {
-                match = &device;
-                break;
-            }
-            if (device.productId == lastProductId_ && device.deviceIndex == lastSlot_)
-                sameIdentity = &device;
-            else if (otherIdentity == nullptr)
-                otherIdentity = &device;
-        }
-        if (match == nullptr)
-            match = sameIdentity != nullptr ? sameIdentity : otherIdentity;
+        match = FindByRole(scan);
     }
 
     if (match == nullptr)
@@ -143,7 +171,7 @@ void LogitechHidppProvider::Refresh()
             status.state = BatteryState::Disconnected;
             status.error = L"no HID++ channel found";
         }
-        else if (registry_ && lastSlot_ != 0 && registry_->GetLink(lastProductId_, lastSlot_) == false)
+        else if (registry_ && lastSlot_ != 0 && registry_->GetLink(lastReceiver_, lastSlot_) == false)
         {
             // The receiver itself reported the device as disconnected (0x41): confirmed disconnected.
             status.state = BatteryState::Disconnected;
@@ -179,14 +207,15 @@ void LogitechHidppProvider::Refresh()
 
         // Charging estimates are connection-specific. A switch between USB and the receiver
         // must not carry the previous connection's charging timer into the new one.
-        if (lastProductId_ != match->productId || lastSlot_ != match->deviceIndex)
+        if (lastReceiver_ != match->receiver || lastSlot_ != match->deviceIndex)
             chargeStart_.reset();
+        lastReceiver_ = match->receiver;
         lastProductId_ = match->productId;
         lastSlot_ = match->deviceIndex;
         if (!match->name.empty())
             lastName_ = match->name;
         if (registry_ && match->battery)
-            registry_->SetBatteryIndex(match->productId, match->deviceIndex, match->battery->featureIndex);
+            registry_->SetBatteryIndex(match->receiver, match->deviceIndex, match->battery->featureIndex);
 
         const auto& battery = match->battery;
         wchar_t detail[160];

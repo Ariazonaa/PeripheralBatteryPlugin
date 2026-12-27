@@ -11,7 +11,6 @@
 #include "Version.h"
 #include "bluetooth/BluetoothWatcher.h"
 #include "hidpp/HidppListener.h"
-#include "providers/LogitechHidppProvider.h"
 #include "providers/WindowsBluetoothProvider.h"
 #include "utils/Lang.h"
 #include "utils/Logger.h"
@@ -48,12 +47,13 @@ namespace
         return config.enabled && EqualsIgnoreCase(config.provider, provider);
     }
 
-    std::unique_ptr<IBatteryProvider> CreateProvider(const DeviceConfig& config, hidpp::LinkRegistry* registry)
+    std::unique_ptr<IBatteryProvider> CreateProvider(const DeviceConfig& config, LogitechHidppProvider::Role role,
+        LogitechHidppProvider::ScanSource scan, hidpp::LinkRegistry* registry)
     {
         if (EqualsIgnoreCase(config.provider, L"WindowsBluetooth"))
             return std::make_unique<WindowsBluetoothProvider>(config.nameContains);
         if (EqualsIgnoreCase(config.provider, L"LogitechHidpp"))
-            return std::make_unique<LogitechHidppProvider>(config.nameContains, registry);
+            return std::make_unique<LogitechHidppProvider>(config.nameContains, role, std::move(scan), registry);
         return nullptr;
     }
 
@@ -77,11 +77,13 @@ namespace
             return d.provider + L" '" + d.nameContains + L"'" + (d.enabled ? L"" : L" (off)");
         };
         return L"interval " + std::to_wstring(c.updateIntervalSeconds) + L" s, headphones " + device(c.headphones)
-            + L", mouse " + device(c.mouse) + L", ShowDisconnected=" + std::to_wstring(c.display.showDisconnected)
+            + L", mouse " + device(c.mouse) + L", keyboard " + device(c.keyboard)
+            + L", ShowDisconnected=" + std::to_wstring(c.display.showDisconnected)
             + L" ShowPercentSign=" + std::to_wstring(c.display.showPercentSign)
             + L" ShowCharging=" + std::to_wstring(c.display.showCharging)
             + L" Colors=" + std::to_wstring(c.display.colors)
-            + L" Label='" + c.display.headphonesLabel + L"'/'" + c.display.mouseLabel + L"'"
+            + L" Label='" + c.display.headphonesLabel + L"'/'" + c.display.mouseLabel + L"'/'"
+            + c.display.keyboardLabel + L"'"
             + L" LowBatteryWarning=" + std::to_wstring(c.lowBatteryWarning)
             + L" VerboseLogging=" + std::to_wstring(c.verboseLogging);
     }
@@ -158,8 +160,10 @@ void BatteryManager::WaitForNextRefresh(int intervalSeconds)
 void BatteryManager::StartEventSources(const Config& config)
 {
     // Only start what the configuration needs; once started, they run until process exit.
-    const bool needsHidpp = Uses(config.headphones, L"LogitechHidpp") || Uses(config.mouse, L"LogitechHidpp");
-    const bool needsBluetooth = Uses(config.headphones, L"WindowsBluetooth") || Uses(config.mouse, L"WindowsBluetooth");
+    const bool needsHidpp = Uses(config.headphones, L"LogitechHidpp") || Uses(config.mouse, L"LogitechHidpp")
+        || Uses(config.keyboard, L"LogitechHidpp");
+    const bool needsBluetooth = Uses(config.headphones, L"WindowsBluetooth") || Uses(config.mouse, L"WindowsBluetooth")
+        || Uses(config.keyboard, L"WindowsBluetooth");
 
     if (needsHidpp && !hidppListener_)
     {
@@ -238,6 +242,12 @@ bool BatteryManager::IsMouseEnabled() const
 {
     std::lock_guard lock(mutex_);
     return mouseEnabled_;
+}
+
+bool BatteryManager::IsKeyboardVisible() const
+{
+    std::lock_guard lock(mutex_);
+    return keyboardVisible_;
 }
 
 void BatteryManager::CheckLowBattery(Device& device, const BatteryStatus& shown, const BatteryStatus& raw,
@@ -349,11 +359,13 @@ void BatteryManager::WorkerLoop() noexcept
 
             Configure(headphones_, config.headphones);
             Configure(mouse_, config.mouse);
+            Configure(keyboard_, config.keyboard);
             StartEventSources(config);
 
             // "—" only after at least two intervals without a response (StatusFilter).
             const std::chrono::seconds minOutage(2 * config.updateIntervalSeconds);
-            BatteryStatus rawHeadphones, rawMouse;
+            logitechScan_.reset();      // every cycle reads fresh values
+            BatteryStatus rawHeadphones, rawMouse, rawKeyboard;
             BatteryStatus headphones = Refresh(headphones_, rawHeadphones, minOutage);
             {
                 // Show right away: the mouse query takes 2 s or more when the mouse is asleep or off,
@@ -362,19 +374,27 @@ void BatteryManager::WorkerLoop() noexcept
                 headphonesStatus_ = headphones;
             }
             BatteryStatus mouse = Refresh(mouse_, rawMouse, minOutage);
+            BatteryStatus keyboard = Refresh(keyboard_, rawKeyboard, minOutage);
             LogResult(headphones_, rawHeadphones, headphones);
             LogResult(mouse_, rawMouse, mouse);
+            LogResult(keyboard_, rawKeyboard, keyboard);
             CheckChargeEnd(headphones_, rawHeadphones);
             CheckChargeEnd(mouse_, rawMouse);
+            CheckChargeEnd(keyboard_, rawKeyboard);
             CheckLowBattery(headphones_, headphones, rawHeadphones, config.lowBatteryWarning,
                 lang::Tr(lang::Text::Headphones));
             CheckLowBattery(mouse_, mouse, rawMouse, config.lowBatteryWarning, lang::Tr(lang::Text::Mouse));
+            CheckLowBattery(keyboard_, keyboard, rawKeyboard, config.lowBatteryWarning,
+                lang::Tr(lang::Text::Keyboard));
 
             std::lock_guard lock(mutex_);
             headphonesStatus_ = std::move(headphones);
             mouseStatus_ = std::move(mouse);
+            keyboardStatus_ = std::move(keyboard);
             headphonesEnabled_ = config.headphones.enabled;
             mouseEnabled_ = config.mouse.enabled;
+            keyboardVisible_ = config.keyboard.enabled
+                && (keyboard_.seen || !config.keyboard.nameContains.empty());
         }
         catch (const std::exception& e)
         {
@@ -434,6 +454,10 @@ void BatteryManager::LogResult(Device& device, const BatteryStatus& raw, const B
         logging::Verbose(line);
     }
 
+    // Nobody misses a device that was never there; a wrong configuration (no provider) is still logged.
+    if (device.optional && !device.seen && device.provider && device.config.nameContains.empty())
+        return;
+
     // Standard log: only state changes.
     std::wstring condition;
     if (raw.available)
@@ -457,6 +481,13 @@ void BatteryManager::LogResult(Device& device, const BatteryStatus& raw, const B
     device.lastCondition = condition;
 }
 
+const LogitechScanResult& BatteryManager::LogitechScan()
+{
+    if (!logitechScan_)
+        logitechScan_ = logitechScanner_.Scan();
+    return *logitechScan_;
+}
+
 void BatteryManager::Configure(Device& device, const DeviceConfig& config)
 {
     if (device.configured && device.config == config)
@@ -465,12 +496,14 @@ void BatteryManager::Configure(Device& device, const DeviceConfig& config)
     // New device or new settings: fresh provider, the old filter state no longer applies.
     device.config = config;
     device.configured = true;
+    device.seen = false;
     device.filter.Reset();
     device.provider.reset();
     if (!config.enabled)
         return;
 
-    device.provider = CreateProvider(config, &linkRegistry_);
+    device.provider = CreateProvider(config, device.role,
+        [this]() -> const LogitechScanResult& { return LogitechScan(); }, &linkRegistry_);
     if (device.provider)
     {
         try
@@ -495,6 +528,7 @@ BatteryStatus BatteryManager::Refresh(Device& device, BatteryStatus& raw, std::c
     }
     raw = device.provider ? Query(device.provider.get())
                           : ErrorStatus(L"unknown provider '" + device.config.provider + L"'");
+    device.seen = device.seen || raw.available;
     return device.filter.Apply(raw, minOutage);
 }
 
@@ -523,6 +557,12 @@ BatteryStatus BatteryManager::GetMouseStatus() const
 {
     std::lock_guard lock(mutex_);
     return mouseStatus_;
+}
+
+BatteryStatus BatteryManager::GetKeyboardStatus() const
+{
+    std::lock_guard lock(mutex_);
+    return keyboardStatus_;
 }
 
 DisplayOptions BatteryManager::GetDisplayOptions() const

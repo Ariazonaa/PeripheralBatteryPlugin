@@ -53,6 +53,10 @@ public:
     // Feature 0x0005 (Device Name and Type).
     std::optional<std::wstring> ReadName();
 
+    // Same feature: keyboard, mouse or something else. nullopt = could not be read (try again later);
+    // a device that answers but does not know its type counts as Other.
+    std::optional<hidpp::DeviceKind> ReadKind();
+
     // Order as per Plan: 0x1004, 0x1000, 0x1001.
     std::optional<HidppBattery> ReadBattery();
 

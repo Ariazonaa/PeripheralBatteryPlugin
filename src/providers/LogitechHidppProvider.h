@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <optional>
 
 #include "battery/IBatteryProvider.h"
@@ -9,7 +10,8 @@
 #include "hidpp/LogitechScanner.h"
 
 // Battery level of a Logitech HID++ device (receiver or wired), selected by the device name read
-// via HID++ – not by VID/PID (Plan §17). Empty name part = first device with a battery.
+// via HID++ – not by VID/PID (Plan §17). Empty name part = first device with a battery
+// that fits the role (mouse or keyboard, as the device itself reports it).
 // Refresh() blocks and may only be called from the BatteryManager's worker thread.
 //
 // With LinkRegistry: if the receiver reports the last found device as disconnected (notification
@@ -18,7 +20,15 @@
 class LogitechHidppProvider : public IBatteryProvider
 {
 public:
-    LogitechHidppProvider(std::wstring nameContains, hidpp::LinkRegistry* registry = nullptr);
+    // What an empty name part may pick. Mouse: anything but a keyboard, so that devices reporting an
+    // unusual type keep working there. With a name part, the name alone decides.
+    enum class Role { Any, Mouse, Keyboard };
+
+    // Supplies the scan of the current cycle; mouse and keyboard share one, so that every device is only
+    // queried once per cycle.
+    using ScanSource = std::function<const LogitechScanResult&()>;
+
+    LogitechHidppProvider(std::wstring nameContains, Role role, ScanSource scan, hidpp::LinkRegistry* registry = nullptr);
 
     bool Initialize() override;
     BatteryStatus GetStatus() override;
@@ -26,11 +36,15 @@ public:
     std::wstring GetProviderName() const override;
 
 private:
+    const LogitechDeviceReport* FindByRole(const LogitechScanResult& scan) const;
+
     std::wstring nameContains_;
+    Role role_;
+    ScanSource scan_;
     hidpp::LinkRegistry* registry_;
-    LogitechScanner scanner_{ true };
     BatteryStatus status_;
-    uint16_t lastProductId_ = 0;    // Where the device was last found
+    std::wstring lastReceiver_;     // Where the device was last found
+    uint16_t lastProductId_ = 0;
     uint8_t lastSlot_ = 0;
     std::wstring lastName_;         // HID++ name of the last found device, to follow it between cable and receiver
 
