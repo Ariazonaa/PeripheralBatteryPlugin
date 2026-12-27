@@ -4,7 +4,8 @@
 [![CodeQL](https://github.com/Ariazonaa/PeripheralBatteryPlugin/actions/workflows/codeql.yml/badge.svg)](https://github.com/Ariazonaa/PeripheralBatteryPlugin/actions/workflows/codeql.yml)
 
 Plugin for [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) (Windows, x64) that shows the battery
-level of peripheral devices as separate items in the taskbar:
+level of your Logitech mouse, wireless keyboard and Bluetooth headphones in the Windows taskbar – each as its own
+item, without G Hub or other vendor software:
 
 | Item | Source | Tested with |
 |---|---|---|
@@ -12,7 +13,7 @@ level of peripheral devices as separate items in the taskbar:
 | **Mouse Battery** | Logitech mouse queried directly via HID++ through the LIGHTSPEED / Unifying / Bolt receiver – no G Hub needed | Logitech G502 LIGHTSPEED, G502 X LIGHTSPEED |
 | **Keyboard Battery** | wireless Logitech keyboard, queried the same way | Logitech PRO X TKL |
 
-![Taskbar with Headphones Battery and Mouse Battery](docs/taskbar.png)
+![Battery level of headphones, mouse and keyboard in the Windows taskbar, keyboard charging](docs/taskbar.png)
 
 ## Display
 
@@ -22,6 +23,8 @@ level of peripheral devices as separate items in the taskbar:
 | `100%` | full (e.g. the mouse on the cable) |
 | `—` | not connected, switched off or asleep |
 | `?` | no value yet, or the device does not respond |
+
+![Example values: red on low battery, green while charging, a dash when asleep or off](docs/colors.png)
 
 The value turns **red** when the battery is at or below the warning threshold (default 15%) and **green** while
 charging. Hovering over the TrafficMonitor display shows a tooltip with the full device name, the value and the
@@ -55,6 +58,8 @@ The plugin manager (right-click → "Plugin-in Manage…") shows whether the plu
 
 Plugin manager → "Peripheral Battery" → **Options…** (or right-click one of the items → **Plugin Options**).
 Changes take effect immediately.
+
+![Settings window with one column each for headphones, mouse and keyboard](docs/settings.png)
 
 The settings are stored in `PeripheralBattery.ini` in the plugin folder. The plugin creates the file on first
 start; it explains every setting and can also be edited directly:
